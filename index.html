@@ -73,14 +73,12 @@ body { font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; 
 <div class="app">
   <div class="header">
     <h1><i class="ti ti-book-2"></i>学習プランナー</h1>
-    <span class="sync" id="sync"><i class="ti ti-cloud" style="font-size:15px"></i><span id="sync-text">読込中</span></span>
+    <span class="sync" id="sync"><i class="ti ti-cloud" style="font-size:15px"></i><span id="sync-text">接続中...</span></span>
   </div>
-
   <div class="tabs">
     <button class="tab active" onclick="switchTab('today')"><i class="ti ti-checkbox" style="font-size:15px;vertical-align:-2px;margin-right:4px"></i>今日</button>
     <button class="tab" onclick="switchTab('week')"><i class="ti ti-calendar-week" style="font-size:15px;vertical-align:-2px;margin-right:4px"></i>週間</button>
   </div>
-
   <div id="view-today">
     <div class="stats">
       <div class="stat"><div class="stat-label">完了タスク</div><div class="stat-value" id="s-done">—</div></div>
@@ -99,7 +97,6 @@ body { font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; 
       <div id="today-list"><div class="empty">読み込み中...</div></div>
     </div>
   </div>
-
   <div id="view-week" style="display:none">
     <div class="day-tabs" id="day-tabs"></div>
     <div class="card">
@@ -126,7 +123,23 @@ body { font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; 
   </div>
 </div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAiO3h6CCS3hlSUDSM-O5P7TDA-2tWTREo",
+  authDomain: "study-planner-2e7b9.firebaseapp.com",
+  databaseURL: "https://study-planner-2e7b9-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "study-planner-2e7b9",
+  storageBucket: "study-planner-2e7b9.firebasestorage.app",
+  messagingSenderId: "351741657887",
+  appId: "1:351741657887:web:00e0e0aa4fd0dc71da262a"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
 const DAYS=['月','火','水','木','金','土','日'];
 const KEYS=['mon','tue','wed','thu','fri','sat','sun'];
 const DEFAULT={
@@ -138,113 +151,135 @@ const DEFAULT={
   sat:[{name:'日々の計算',min:10},{name:'漢字',min:5}],
   sun:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'テスト直し残り',min:30},{name:'宿題残り',min:30},{name:'理・社フラッシュ',min:5},{name:'社会白地図',min:2},{name:'公開テスト直し',min:30}]
 };
-const now=new Date();
-const dowMap={1:'mon',2:'tue',3:'wed',4:'thu',5:'fri',6:'sat',0:'sun'};
-let currentDay=dowMap[now.getDay()]||'mon';
-let selectedWeekDay=currentDay;
-const dateKey=`${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
-let tasks=JSON.parse(JSON.stringify(DEFAULT));
-let checked={};
-let addTarget=currentDay;
 
-function setSyncing(msg,ok){
-  document.getElementById('sync-text').textContent=msg;
-  const ic=document.querySelector('#sync i');
-  ic.className=ok===false?'ti ti-cloud-off':ok===true?'ti ti-cloud-check':'ti ti-cloud';
-  ic.style.fontSize='15px';
+const now = new Date();
+const dowMap = {1:'mon',2:'tue',3:'wed',4:'thu',5:'fri',6:'sat',0:'sun'};
+window.currentDay = dowMap[now.getDay()] || 'mon';
+window.selectedWeekDay = window.currentDay;
+const dateKey = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
+let tasks = JSON.parse(JSON.stringify(DEFAULT));
+let checked = {};
+window.addTarget = window.currentDay;
+
+function setSyncing(msg, ok) {
+  document.getElementById('sync-text').textContent = msg;
+  const ic = document.querySelector('#sync i');
+  ic.className = ok===false ? 'ti ti-cloud-off' : ok===true ? 'ti ti-cloud-check' : 'ti ti-cloud';
+  ic.style.fontSize = '15px';
 }
 
-function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
-function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-
-function load(){
-  const tr=lsGet('planner:tasks');
-  const cr=lsGet('planner:checked:'+dateKey);
-  if(tr)tasks=JSON.parse(tr);
-  if(cr)checked=JSON.parse(cr);
-  setSyncing('読込済み',true);
-  renderToday();renderDayTabs();renderWeekList();
+async function saveTasks() {
+  try {
+    await set(ref(db, 'tasks'), tasks);
+    setSyncing('保存済み', true);
+  } catch(e) { setSyncing('保存失敗', false); }
 }
 
-function saveTasks(){lsSet('planner:tasks',JSON.stringify(tasks));setSyncing('保存済み',true);}
-function saveChecked(){lsSet('planner:checked:'+dateKey,JSON.stringify(checked));setSyncing('保存済み',true);}
+async function saveChecked() {
+  try {
+    await set(ref(db, 'checked/' + dateKey), checked);
+    setSyncing('保存済み', true);
+  } catch(e) { setSyncing('保存失敗', false); }
+}
 
-function renderToday(){
-  const t=tasks[currentDay]||[];
-  const di=KEYS.indexOf(currentDay);
-  document.getElementById('today-title').textContent=(di>=0?DAYS[di]+'曜日':'今日')+'のタスク';
-  document.getElementById('s-day-label').textContent=(di>=0?DAYS[di]+'曜日':'今日')+'の達成率';
-  const list=document.getElementById('today-list');
-  list.innerHTML='';
-  if(!t.length){list.innerHTML='<div class="empty">タスクがありません</div>';updateStats(0,0,0,0);return;}
-  t.forEach((item,i)=>{
-    const done=!!checked[i];
-    const d=document.createElement('div');
-    d.className='check-item';
-    d.innerHTML=`<input type="checkbox" id="c${i}" ${done?'checked':''}><label for="c${i}" class="check-label ${done?'done':''}">${item.name}</label><span class="check-min">${item.min}分</span>`;
-    d.querySelector('input').addEventListener('change',function(){checked[i]=this.checked;saveChecked();renderToday();});
+function renderToday() {
+  const t = tasks[window.currentDay] || [];
+  const di = KEYS.indexOf(window.currentDay);
+  document.getElementById('today-title').textContent = (di>=0 ? DAYS[di]+'曜日' : '今日') + 'のタスク';
+  document.getElementById('s-day-label').textContent = (di>=0 ? DAYS[di]+'曜日' : '今日') + 'の達成率';
+  const list = document.getElementById('today-list');
+  list.innerHTML = '';
+  if (!t.length) { list.innerHTML = '<div class="empty">タスクがありません</div>'; updateStats(0,0,0); return; }
+  t.forEach((item, i) => {
+    const done = !!checked[i];
+    const d = document.createElement('div');
+    d.className = 'check-item';
+    d.innerHTML = `<input type="checkbox" id="c${i}" ${done?'checked':''}><label for="c${i}" class="check-label ${done?'done':''}">${item.name}</label><span class="check-min">${item.min}分</span>`;
+    d.querySelector('input').addEventListener('change', async function() {
+      checked[i] = this.checked;
+      setSyncing('保存中...', null);
+      await saveChecked();
+      renderToday();
+    });
     list.appendChild(d);
   });
-  const total=t.length;
-  const doneN=Object.values(checked).filter(Boolean).length;
-  const doneMin=t.filter((_,i)=>checked[i]).reduce((s,x)=>s+x.min,0);
-  updateStats(doneN,doneMin,total);
+  const total = t.length;
+  const doneN = Object.values(checked).filter(Boolean).length;
+  const doneMin = t.filter((_,i) => checked[i]).reduce((s,x) => s+x.min, 0);
+  updateStats(doneN, doneMin, total);
 }
 
-function updateStats(doneN,doneMin,total){
-  const pct=total?Math.round(doneN/total*100):0;
-  document.getElementById('s-done').textContent=doneN+'/'+total;
-  document.getElementById('s-min').textContent=doneMin+'分';
-  document.getElementById('pbar').style.width=pct+'%';
-  document.getElementById('pbar-label').textContent=`${doneN} / ${total} 完了（${pct}%）`;
+function updateStats(doneN, doneMin, total) {
+  const pct = total ? Math.round(doneN/total*100) : 0;
+  document.getElementById('s-done').textContent = doneN + '/' + total;
+  document.getElementById('s-min').textContent = doneMin + '分';
+  document.getElementById('pbar').style.width = pct + '%';
+  document.getElementById('pbar-label').textContent = `${doneN} / ${total} 完了（${pct}%）`;
 }
 
-function renderDayTabs(){
-  const wrap=document.getElementById('day-tabs');
-  wrap.innerHTML='';
-  KEYS.forEach((k,i)=>{
-    const b=document.createElement('button');
-    b.className='day-tab'+(k===selectedWeekDay?' active':'');
-    b.textContent=DAYS[i];
-    b.onclick=()=>{selectedWeekDay=k;renderDayTabs();renderWeekList();};
+function renderDayTabs() {
+  const wrap = document.getElementById('day-tabs');
+  wrap.innerHTML = '';
+  KEYS.forEach((k, i) => {
+    const b = document.createElement('button');
+    b.className = 'day-tab' + (k===window.selectedWeekDay ? ' active' : '');
+    b.textContent = DAYS[i];
+    b.onclick = () => { window.selectedWeekDay = k; renderDayTabs(); renderWeekList(); };
     wrap.appendChild(b);
   });
 }
 
-function renderWeekList(){
-  const t=tasks[selectedWeekDay]||[];
-  const di=KEYS.indexOf(selectedWeekDay);
-  document.getElementById('week-day-title').textContent=(di>=0?DAYS[di]+'曜日':'')+'のタスク';
-  document.getElementById('week-list').innerHTML=t.length
-    ?t.map(item=>`<div class="week-task"><span class="week-task-name">${item.name}</span><span class="week-task-min">${item.min}分</span></div>`).join('')
-    :'<div class="empty">タスクがありません</div>';
+function renderWeekList() {
+  const t = tasks[window.selectedWeekDay] || [];
+  const di = KEYS.indexOf(window.selectedWeekDay);
+  document.getElementById('week-day-title').textContent = (di>=0 ? DAYS[di]+'曜日' : '') + 'のタスク';
+  document.getElementById('week-list').innerHTML = t.length
+    ? t.map(item => `<div class="week-task"><span class="week-task-name">${item.name}</span><span class="week-task-min">${item.min}分</span></div>`).join('')
+    : '<div class="empty">タスクがありません</div>';
 }
 
-function switchTab(tab){
-  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',(i===0&&tab==='today')||(i===1&&tab==='week')));
-  document.getElementById('view-today').style.display=tab==='today'?'':'none';
-  document.getElementById('view-week').style.display=tab==='week'?'':'none';
-}
+window.switchTab = function(tab) {
+  document.querySelectorAll('.tab').forEach((b,i) => b.classList.toggle('active', (i===0&&tab==='today')||(i===1&&tab==='week')));
+  document.getElementById('view-today').style.display = tab==='today' ? '' : 'none';
+  document.getElementById('view-week').style.display = tab==='week' ? '' : 'none';
+};
 
-function openModal(day){
-  addTarget=day;
-  document.getElementById('m-name').value='';
-  document.getElementById('m-min').value='';
+window.openModal = function(day) {
+  window.addTarget = day;
+  document.getElementById('m-name').value = '';
+  document.getElementById('m-min').value = '';
   document.getElementById('modal-overlay').classList.add('open');
-  setTimeout(()=>document.getElementById('m-name').focus(),100);
-}
-function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
-function doAdd(){
-  const name=document.getElementById('m-name').value.trim();
-  const min=parseInt(document.getElementById('m-min').value)||10;
-  if(!name)return;
-  if(!tasks[addTarget])tasks[addTarget]=[];
-  tasks[addTarget].push({name,min});
-  closeModal();saveTasks();renderToday();renderDayTabs();renderWeekList();
-}
+  setTimeout(() => document.getElementById('m-name').focus(), 100);
+};
+window.closeModal = function() { document.getElementById('modal-overlay').classList.remove('open'); };
+window.doAdd = async function() {
+  const name = document.getElementById('m-name').value.trim();
+  const min = parseInt(document.getElementById('m-min').value) || 10;
+  if (!name) return;
+  if (!tasks[window.addTarget]) tasks[window.addTarget] = [];
+  tasks[window.addTarget].push({name, min});
+  window.closeModal();
+  setSyncing('保存中...', null);
+  await saveTasks();
+  renderToday(); renderDayTabs(); renderWeekList();
+};
 
-document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});
-load();
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) window.closeModal();
+});
+
+// Firebaseからリアルタイム取得
+setSyncing('接続中...', null);
+onValue(ref(db, 'tasks'), snap => {
+  if (snap.exists()) tasks = snap.val();
+  else { tasks = JSON.parse(JSON.stringify(DEFAULT)); saveTasks(); }
+  renderToday(); renderDayTabs(); renderWeekList();
+});
+onValue(ref(db, 'checked/' + dateKey), snap => {
+  checked = snap.exists() ? snap.val() : {};
+  setSyncing('同期済み', true);
+  renderToday();
+});
 </script>
 </body>
 </html>
