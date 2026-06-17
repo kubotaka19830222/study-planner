@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学習プランナー</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #ffffff; --bg2: #f5f5f3; --bg3: #ebebea;
+  --text: #1a1a1a; --text2: #6b6b68; --text3: #9b9b98;
+  --border: rgba(0,0,0,0.10); --border2: rgba(0,0,0,0.18);
+  --blue: #185FA5; --blue-bg: #E6F1FB; --blue-text: #0C447C;
+  --radius: 10px; --radius-lg: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e; --bg2: #2c2c2e; --bg3: #3a3a3c;
+    --text: #f2f2f7; --text2: #aeaeb2; --text3: #636366;
+    --border: rgba(255,255,255,0.10); --border2: rgba(255,255,255,0.18);
+    --blue-bg: #0c2d52; --blue-text: #85B7EB;
+  }
+}
+body { font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; background: var(--bg2); color: var(--text); min-height: 100vh; }
+.app { max-width: 480px; margin: 0 auto; padding: 1rem 1rem 5rem; }
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; padding-top: 0.5rem; }
+.header h1 { font-size: 18px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.header h1 i { color: var(--blue); font-size: 20px; }
+.sync { font-size: 12px; color: var(--text2); display: flex; align-items: center; gap: 4px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 1.25rem; }
+.tab { padding: 11px; border: 0.5px solid var(--border2); border-radius: var(--radius); font-size: 14px; cursor: pointer; background: var(--bg); color: var(--text2); text-align: center; font-weight: 500; transition: background 0.15s; -webkit-tap-highlight-color: transparent; }
+.tab.active { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+.stat { background: var(--bg); border-radius: var(--radius); padding: 0.85rem 1rem; border: 0.5px solid var(--border); }
+.stat.full { grid-column: 1 / -1; }
+.stat-label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+.stat-value { font-size: 22px; font-weight: 600; color: var(--text); }
+.pbar-wrap { background: var(--bg3); border-radius: 100px; height: 10px; overflow: hidden; margin: 6px 0 4px; }
+.pbar { height: 100%; background: var(--blue); border-radius: 100px; transition: width 0.4s; }
+.pbar-label { font-size: 12px; color: var(--text2); text-align: right; }
+.card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 1rem; }
+.card-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 0.5px solid var(--border); }
+.card-title { font-size: 14px; font-weight: 600; color: var(--text2); }
+.add-btn { display: flex; align-items: center; gap: 4px; font-size: 13px; border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 7px 12px; background: var(--bg); color: var(--text2); cursor: pointer; min-height: 36px; -webkit-tap-highlight-color: transparent; }
+.check-item { display: flex; align-items: center; gap: 13px; padding: 14px; border-bottom: 0.5px solid var(--border); }
+.check-item:last-child { border-bottom: none; }
+.check-item input[type=checkbox] { width: 22px; height: 22px; flex-shrink: 0; cursor: pointer; accent-color: var(--blue); }
+.check-label { flex: 1; font-size: 15px; color: var(--text); line-height: 1.4; }
+.check-label.done { text-decoration: line-through; color: var(--text3); }
+.check-min { font-size: 13px; color: var(--text2); flex-shrink: 0; }
+.day-tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 1rem; }
+.day-tab { padding: 9px 4px; border: 0.5px solid var(--border); border-radius: var(--radius); font-size: 13px; text-align: center; cursor: pointer; background: var(--bg); color: var(--text2); font-weight: 500; -webkit-tap-highlight-color: transparent; }
+.day-tab.active { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue); }
+.week-task { display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; border-bottom: 0.5px solid var(--border); }
+.week-task:last-child { border-bottom: none; }
+.week-task-name { font-size: 14px; color: var(--text); }
+.week-task-min { font-size: 13px; color: var(--text2); }
+.empty { padding: 1rem 14px; font-size: 14px; color: var(--text2); }
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; align-items: flex-end; justify-content: center; padding-bottom: env(safe-area-inset-bottom); }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--bg); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); width: 100%; max-width: 480px; }
+.modal h3 { font-size: 17px; font-weight: 600; margin-bottom: 1.25rem; }
+.modal label { font-size: 13px; color: var(--text2); display: block; margin-bottom: 5px; margin-top: 12px; }
+.modal input { width: 100%; font-size: 16px; padding: 10px 12px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg2); color: var(--text); outline: none; }
+.modal input:focus { border-color: var(--blue); }
+.modal-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 1.25rem; }
+.modal-btns button { padding: 12px; font-size: 15px; font-weight: 500; cursor: pointer; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg2); color: var(--text); }
+.modal-btns button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1><i class="ti ti-book-2"></i>学習プランナー</h1>
+    <span class="sync" id="sync"><i class="ti ti-cloud" style="font-size:15px"></i><span id="sync-text">読込中</span></span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('today')"><i class="ti ti-checkbox" style="font-size:15px;vertical-align:-2px;margin-right:4px"></i>今日</button>
+    <button class="tab" onclick="switchTab('week')"><i class="ti ti-calendar-week" style="font-size:15px;vertical-align:-2px;margin-right:4px"></i>週間</button>
+  </div>
+
+  <div id="view-today">
+    <div class="stats">
+      <div class="stat"><div class="stat-label">完了タスク</div><div class="stat-value" id="s-done">—</div></div>
+      <div class="stat"><div class="stat-label">学習時間</div><div class="stat-value" id="s-min">—</div></div>
+      <div class="stat full">
+        <div class="stat-label" id="s-day-label">今日の達成率</div>
+        <div class="pbar-wrap"><div class="pbar" id="pbar" style="width:0%"></div></div>
+        <div class="pbar-label" id="pbar-label">0 / 0 完了</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title" id="today-title">今日のタスク</span>
+        <button class="add-btn" onclick="openModal(currentDay)"><i class="ti ti-plus"></i> 追加</button>
+      </div>
+      <div id="today-list"><div class="empty">読み込み中...</div></div>
+    </div>
+  </div>
+
+  <div id="view-week" style="display:none">
+    <div class="day-tabs" id="day-tabs"></div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title" id="week-day-title">週間スケジュール</span>
+        <button class="add-btn" onclick="openModal(selectedWeekDay)"><i class="ti ti-plus"></i> 追加</button>
+      </div>
+      <div id="week-list"><div class="empty">読み込み中...</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h3>タスクを追加</h3>
+    <label>内容</label>
+    <input type="text" id="m-name" placeholder="例: 日々の計算">
+    <label>時間（分）</label>
+    <input type="number" id="m-min" placeholder="10" min="1" inputmode="numeric">
+    <div class="modal-btns">
+      <button onclick="closeModal()">キャンセル</button>
+      <button class="primary" onclick="doAdd()">追加</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DAYS=['月','火','水','木','金','土','日'];
+const KEYS=['mon','tue','wed','thu','fri','sat','sun'];
+const DEFAULT={
+  mon:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'バッファー',min:45},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
+  tue:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'確認テスト対策',min:10},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
+  wed:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'国語宿題',min:15},{name:'理科宿題',min:15},{name:'算数確認テスト直し',min:10},{name:'社会確認テスト直し',min:10},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
+  thu:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'確認テスト対策',min:10},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
+  fri:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'算数宿題',min:15},{name:'社会宿題',min:15},{name:'理科確認テスト直し',min:10},{name:'国語確認テスト直し',min:10},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
+  sat:[{name:'日々の計算',min:10},{name:'漢字',min:5}],
+  sun:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'テスト直し残り',min:30},{name:'宿題残り',min:30},{name:'理・社フラッシュ',min:5},{name:'社会白地図',min:2},{name:'公開テスト直し',min:30}]
+};
+const now=new Date();
+const dowMap={1:'mon',2:'tue',3:'wed',4:'thu',5:'fri',6:'sat',0:'sun'};
+let currentDay=dowMap[now.getDay()]||'mon';
+let selectedWeekDay=currentDay;
+const dateKey=`${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
+let tasks=JSON.parse(JSON.stringify(DEFAULT));
+let checked={};
+let addTarget=currentDay;
+
+function setSyncing(msg,ok){
+  document.getElementById('sync-text').textContent=msg;
+  const ic=document.querySelector('#sync i');
+  ic.className=ok===false?'ti ti-cloud-off':ok===true?'ti ti-cloud-check':'ti ti-cloud';
+  ic.style.fontSize='15px';
+}
+
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+
+function load(){
+  const tr=lsGet('planner:tasks');
+  const cr=lsGet('planner:checked:'+dateKey);
+  if(tr)tasks=JSON.parse(tr);
+  if(cr)checked=JSON.parse(cr);
+  setSyncing('読込済み',true);
+  renderToday();renderDayTabs();renderWeekList();
+}
+
+function saveTasks(){lsSet('planner:tasks',JSON.stringify(tasks));setSyncing('保存済み',true);}
+function saveChecked(){lsSet('planner:checked:'+dateKey,JSON.stringify(checked));setSyncing('保存済み',true);}
+
+function renderToday(){
+  const t=tasks[currentDay]||[];
+  const di=KEYS.indexOf(currentDay);
+  document.getElementById('today-title').textContent=(di>=0?DAYS[di]+'曜日':'今日')+'のタスク';
+  document.getElementById('s-day-label').textContent=(di>=0?DAYS[di]+'曜日':'今日')+'の達成率';
+  const list=document.getElementById('today-list');
+  list.innerHTML='';
+  if(!t.length){list.innerHTML='<div class="empty">タスクがありません</div>';updateStats(0,0,0,0);return;}
+  t.forEach((item,i)=>{
+    const done=!!checked[i];
+    const d=document.createElement('div');
+    d.className='check-item';
+    d.innerHTML=`<input type="checkbox" id="c${i}" ${done?'checked':''}><label for="c${i}" class="check-label ${done?'done':''}">${item.name}</label><span class="check-min">${item.min}分</span>`;
+    d.querySelector('input').addEventListener('change',function(){checked[i]=this.checked;saveChecked();renderToday();});
+    list.appendChild(d);
+  });
+  const total=t.length;
+  const doneN=Object.values(checked).filter(Boolean).length;
+  const doneMin=t.filter((_,i)=>checked[i]).reduce((s,x)=>s+x.min,0);
+  updateStats(doneN,doneMin,total);
+}
+
+function updateStats(doneN,doneMin,total){
+  const pct=total?Math.round(doneN/total*100):0;
+  document.getElementById('s-done').textContent=doneN+'/'+total;
+  document.getElementById('s-min').textContent=doneMin+'分';
+  document.getElementById('pbar').style.width=pct+'%';
+  document.getElementById('pbar-label').textContent=`${doneN} / ${total} 完了（${pct}%）`;
+}
+
+function renderDayTabs(){
+  const wrap=document.getElementById('day-tabs');
+  wrap.innerHTML='';
+  KEYS.forEach((k,i)=>{
+    const b=document.createElement('button');
+    b.className='day-tab'+(k===selectedWeekDay?' active':'');
+    b.textContent=DAYS[i];
+    b.onclick=()=>{selectedWeekDay=k;renderDayTabs();renderWeekList();};
+    wrap.appendChild(b);
+  });
+}
+
+function renderWeekList(){
+  const t=tasks[selectedWeekDay]||[];
+  const di=KEYS.indexOf(selectedWeekDay);
+  document.getElementById('week-day-title').textContent=(di>=0?DAYS[di]+'曜日':'')+'のタスク';
+  document.getElementById('week-list').innerHTML=t.length
+    ?t.map(item=>`<div class="week-task"><span class="week-task-name">${item.name}</span><span class="week-task-min">${item.min}分</span></div>`).join('')
+    :'<div class="empty">タスクがありません</div>';
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',(i===0&&tab==='today')||(i===1&&tab==='week')));
+  document.getElementById('view-today').style.display=tab==='today'?'':'none';
+  document.getElementById('view-week').style.display=tab==='week'?'':'none';
+}
+
+function openModal(day){
+  addTarget=day;
+  document.getElementById('m-name').value='';
+  document.getElementById('m-min').value='';
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('m-name').focus(),100);
+}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+function doAdd(){
+  const name=document.getElementById('m-name').value.trim();
+  const min=parseInt(document.getElementById('m-min').value)||10;
+  if(!name)return;
+  if(!tasks[addTarget])tasks[addTarget]=[];
+  tasks[addTarget].push({name,min});
+  closeModal();saveTasks();renderToday();renderDayTabs();renderWeekList();
+}
+
+document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});
+load();
+</script>
+</body>
+</html>
