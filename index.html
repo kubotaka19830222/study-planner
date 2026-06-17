@@ -49,7 +49,7 @@ body { font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; 
 .check-label { flex: 1; font-size: 15px; color: var(--text); line-height: 1.4; }
 .check-label.done { text-decoration: line-through; color: var(--text3); }
 .check-min { font-size: 13px; color: var(--text2); flex-shrink: 0; }
-.day-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-bottom: 1rem; }
+.day-tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 1rem; }
 .day-tab { padding: 9px 4px; border: 0.5px solid var(--border); border-radius: var(--radius); font-size: 13px; text-align: center; cursor: pointer; background: var(--bg); color: var(--text2); font-weight: 500; -webkit-tap-highlight-color: transparent; }
 .day-tab.active { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue); }
 .week-task { display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; border-bottom: 0.5px solid var(--border); }
@@ -127,18 +127,19 @@ body { font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; 
 </div>
 
 <script>
-const DAYS=['月','火','水','木','金','土'];
-const KEYS=['mon','tue','wed','thu','fri','sat'];
+const DAYS=['月','火','水','木','金','土','日'];
+const KEYS=['mon','tue','wed','thu','fri','sat','sun'];
 const DEFAULT={
   mon:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'バッファー',min:45},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
   tue:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'確認テスト対策',min:10},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
   wed:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'国語宿題',min:15},{name:'理科宿題',min:15},{name:'算数確認テスト直し',min:10},{name:'社会確認テスト直し',min:10},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
   thu:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'確認テスト対策',min:10},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
   fri:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'算数宿題',min:15},{name:'社会宿題',min:15},{name:'理科確認テスト直し',min:10},{name:'国語確認テスト直し',min:10},{name:'理・社フラッシュカー',min:5},{name:'社会白地図',min:2}],
-  sat:[{name:'日々の計算',min:10},{name:'漢字',min:5}]
+  sat:[{name:'日々の計算',min:10},{name:'漢字',min:5}],
+  sun:[{name:'日々の計算',min:10},{name:'漢字',min:5},{name:'テスト直し残り',min:30},{name:'宿題残り',min:30},{name:'理・社フラッシュ',min:5},{name:'社会白地図',min:2},{name:'公開テスト直し',min:30}]
 };
 const now=new Date();
-const dowMap={1:'mon',2:'tue',3:'wed',4:'thu',5:'fri',6:'sat',0:'sat'};
+const dowMap={1:'mon',2:'tue',3:'wed',4:'thu',5:'fri',6:'sat',0:'sun'};
 let currentDay=dowMap[now.getDay()]||'mon';
 let selectedWeekDay=currentDay;
 const dateKey=`${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
